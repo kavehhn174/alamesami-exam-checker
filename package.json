@@ -1,25 +1,23 @@
 {
-  "name": "almaesami-exam-checker-webhook",
+  "name": "almaesami-exam-checker",
   "version": "1.0.0",
-  "description": "AlmaEsami exam slot checker on Cloudflare Workers (Telegram webhook + cron)",
+  "description": "AlmaEsami exam slot checker (Telegram webhook + cron on Heroku)",
   "type": "module",
   "private": true,
+  "main": "src/index.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "tail": "wrangler tail",
-    "check": "wrangler check",
-    "types": "wrangler types",
+    "start": "node src/index.js",
+    "check-once": "node src/run-local.js",
     "set-webhook": "node scripts/set-webhook.js",
-    "check-local": "node src/run-local.js",
-    "postinstall": "playwright install chromium"
+    "postinstall": "npx playwright install chromium"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "^1.0.4",
     "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "node-cron": "^3.0.3",
     "playwright": "^1.50.1"
-  },
-  "devDependencies": {
-    "wrangler": "^4.0.0"
   }
 }

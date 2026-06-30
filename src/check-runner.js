@@ -1,5 +1,4 @@
 import { checkExams as checkExamsDefault } from './checker.js';
-import { browserModeLabel, getBrowserMode } from './browser/mode.js';
 import { createConsoleLogger, createTelegramLogger, sendBookingAlert, sendErrorAlert } from './telegram.js';
 import { loadExams, validateEnv } from './config.js';
 import { formatExamResult } from './message-format.js';
@@ -17,8 +16,6 @@ export async function runCheck(
   { streamToTelegram = true, checkExams = checkExamsDefault, requireWebhook = true } = {},
 ) {
   validateEnv(env, { requireWebhook });
-  const browserMode = getBrowserMode(env);
-  console.log(`Browser backend: ${browserModeLabel(browserMode)}`);
 
   if (await isCheckerStopped(env)) {
     console.log('Checker is stopped after a successful booking.');
