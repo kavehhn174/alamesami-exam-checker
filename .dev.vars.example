@@ -16,3 +16,9 @@ WEBHOOK_SECRET=
 
 # Set true to stop before Prenota (safe test run)
 DRY_RUN=false
+
+# Browser backend for local runs: playwright (default) or cloudflare
+# BROWSER_MODE=playwright
+
+# Run Playwright headless (false = visible browser for debugging)
+HEADLESS=true

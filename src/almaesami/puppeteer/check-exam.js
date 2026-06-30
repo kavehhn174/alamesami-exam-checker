@@ -1,19 +1,7 @@
-import { getConfig } from '../config.js';
-import { getBodyText, normalizeText, sleep, toItalianDate, waitForNetworkIdle } from './helpers.js';
+import { getConfig } from '../../config.js';
+import { parseBookingResult, toItalianDate } from '../shared.js';
+import { getBodyText, waitForNetworkIdle } from './helpers.js';
 import { ensureExamList } from './login.js';
-
-const FULL_MARKERS = [
-  'iscrizione fallita',
-  "non ci sono piu' posti disponibili",
-  'non ci sono più posti disponibili',
-];
-
-const BOOKED_MARKERS = [
-  'you are now registered for the appeal',
-  'posizione in lista',
-  'sei ora iscritto',
-  'iscritto all',
-];
 
 async function findCourseRowIndex(page, exam) {
   return page.evaluate(
@@ -136,35 +124,6 @@ async function returnToExamList(page) {
   }
 
   await ensureExamList(page);
-}
-
-function parseBookingResult(bodyText) {
-  const normalized = normalizeText(bodyText);
-
-  if (FULL_MARKERS.some((marker) => normalized.includes(marker))) {
-    return {
-      status: 'full',
-      available: false,
-      booked: false,
-      details: 'No free slots (lista piena)',
-    };
-  }
-
-  if (BOOKED_MARKERS.some((marker) => normalized.includes(marker))) {
-    return {
-      status: 'booked',
-      available: true,
-      booked: true,
-      details: 'Successfully registered for the exam',
-    };
-  }
-
-  return {
-    status: 'unknown',
-    available: false,
-    booked: false,
-    details: 'Unexpected page after Prenota — check logs',
-  };
 }
 
 export async function checkSingleExam(page, exam, env, logger) {

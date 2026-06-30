@@ -3,6 +3,7 @@ import defaultExams from '../exams.json';
 export function getConfig(env) {
   return {
     dryRun: env.DRY_RUN === 'true',
+    headless: env.HEADLESS !== 'false',
     telegramChatId: env.TELEGRAM_CHAT_ID,
     telegramBotToken: env.TELEGRAM_BOT_TOKEN,
   };
@@ -27,10 +28,12 @@ export function requireEnv(env, name) {
   return value;
 }
 
-export function validateEnv(env) {
+export function validateEnv(env, { requireWebhook = true } = {}) {
   requireEnv(env, 'TELEGRAM_BOT_TOKEN');
   requireEnv(env, 'TELEGRAM_CHAT_ID');
   requireEnv(env, 'ALMAESAMI_USERNAME');
   requireEnv(env, 'ALMAESAMI_PASSWORD');
-  requireEnv(env, 'WEBHOOK_SECRET');
+  if (requireWebhook) {
+    requireEnv(env, 'WEBHOOK_SECRET');
+  }
 }

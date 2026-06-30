@@ -4,18 +4,31 @@ Serverless version of [almaesami-exam-free-checker](../almaesami-exam-free-check
 
 - **Telegram webhook mode** (no long-polling process)
 - **Cron Triggers** for scheduled checks (default: every 5 minutes)
-- **Browser Rendering** via `@cloudflare/puppeteer` for AlmaEsami login and booking
+- **Dual browser backends** — Cloudflare Browser Rendering or local Playwright
 - **Workers KV** for persistent state and check locking
 
 Same behavior as the original: logs into AlmaEsami, checks configured exams, clicks **Prenota** when a slot is free, sends Telegram alerts, and stops after a successful booking.
 
+## Browser backends
+
+| Mode | Where | Engine | Set via |
+|------|-------|--------|---------|
+| **cloudflare** | Worker / `wrangler dev` | `@cloudflare/puppeteer` + Browser Rendering binding | `BROWSER_MODE=cloudflare` (default on Workers) |
+| **playwright** | Local Node.js | Playwright Chromium | `BROWSER_MODE=playwright` (default without `BROWSER` binding) |
+
+`BROWSER_MODE=auto` (default locally) picks **cloudflare** when the `BROWSER` binding is present, otherwise **playwright**.
+
+Cloudflare Browser Rendering is available on the **Workers free tier** (with usage limits). Use Playwright locally when you want a free, fully local browser with no Cloudflare session billing.
+
 ## Prerequisites
 
-- [Cloudflare account](https://dash.cloudflare.com/sign-up) with Workers paid plan (Browser Rendering requires paid Workers)
+- [Cloudflare account](https://dash.cloudflare.com/sign-up)
 - [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/) authenticated (`wrangler login`)
 - Telegram bot token from [@BotFather](https://t.me/BotFather)
 - Your Telegram chat ID from [@userinfobot](https://t.me/userinfobot)
 - UniBo / AlmaEsami student credentials
+
+For local Playwright runs: Node.js 18+ and Chromium (`npm install` runs `playwright install chromium`).
 
 ## Setup
 
@@ -94,12 +107,13 @@ TELEGRAM_BOT_TOKEN=<your token> \
 npm run set-webhook
 ```
 
-## Local development
+## Running checks
+
+### Cloudflare Worker (production / wrangler dev)
+
+Uses Browser Rendering automatically (`BROWSER_MODE=cloudflare`).
 
 ```bash
-cp .dev.vars.example .dev.vars
-# fill in credentials
-
 npm run dev
 ```
 
@@ -109,13 +123,31 @@ Trigger a scheduled check locally:
 curl "http://localhost:8787/cdn-cgi/handler/scheduled"
 ```
 
-Browser Rendering in local dev uses Cloudflare's remote browser. You may need a paid plan and `wrangler login`.
-
-For visible browser debugging:
+For visible browser debugging with Cloudflare's remote browser:
 
 ```bash
 X_BROWSER_HEADFUL=true npm run dev
 ```
+
+### Local Playwright (no Worker, no Cloudflare browser)
+
+Runs a single check with local Chromium. State is stored in `data/state.json`.
+
+```bash
+cp .dev.vars.example .dev.vars
+# fill in ALMAESAMI_* and TELEGRAM_* (webhook secret not required)
+
+npm run check-local
+```
+
+Options via `.dev.vars` or environment:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `BROWSER_MODE` | `playwright` | Force local Playwright |
+| `HEADLESS` | `true` | `false` opens a visible browser |
+| `DRY_RUN` | `false` | Stop before clicking Prenota |
+| `DEBUG_SCREENSHOT` | — | Save `data/last-check-error.png` on errors |
 
 ## Telegram commands
 
@@ -135,8 +167,10 @@ Only messages from `TELEGRAM_CHAT_ID` are accepted.
 | `TELEGRAM_CHAT_ID` | Yes | — | Your Telegram user/chat ID |
 | `ALMAESAMI_USERNAME` | Yes | — | UniBo email/username |
 | `ALMAESAMI_PASSWORD` | Yes | — | UniBo password |
-| `WEBHOOK_SECRET` | Yes | — | Validates `X-Telegram-Bot-Api-Secret-Token` |
+| `WEBHOOK_SECRET` | Worker only | — | Validates `X-Telegram-Bot-Api-Secret-Token` |
+| `BROWSER_MODE` | No | `auto` | `cloudflare`, `playwright`, or `auto` |
 | `DRY_RUN` | No | `false` | Stop before clicking Prenota |
+| `HEADLESS` | No | `true` | Playwright headless mode (local only) |
 | `EXAMS_JSON` | No | `exams.json` | JSON array of exams at runtime |
 
 Cron schedule is configured in `wrangler.jsonc` → `triggers.crons` (default: `*/5 * * * *`).
@@ -149,28 +183,30 @@ Telegram ──POST /webhook──► Worker ──► Browser Rendering (Puppet
 Cron Trigger ──scheduled──►   ├──► AlmaEsami login + booking
                               │
                               └──► KV (state, lock, stopped flag)
+
+Local Node (npm run check-local) ──► Playwright Chromium ──► data/state.json
 ```
 
-## Differences from the Node.js version
+## Project layout
 
-| | Node.js (`exam-free-checker`) | Workers (`exam-checker-webhook`) |
-|---|---|---|
-| Runtime | Long-lived Node process | Serverless Worker |
-| Telegram | Long polling (Telegraf) | Webhook |
-| Scheduling | `node-cron` | Cloudflare Cron Triggers |
-| Browser | Playwright (local Chromium) | `@cloudflare/puppeteer` (Browser Rendering) |
-| State | `data/state.json` | Workers KV |
-| Stop after booking | `process.exit(0)` | KV flag `checker:stopped` |
-
-## Costs
-
-- **Workers**: free tier covers light usage; cron + browser sessions may need paid plan
-- **Browser Rendering**: billed per browser session minute — see [Cloudflare pricing](https://developers.cloudflare.com/browser-rendering/platform/pricing/)
+```
+src/
+  index.js                 # Worker entry (webhook + cron)
+  run-local.js             # Local Playwright one-shot check
+  checker.js               # Worker browser router (cloudflare only)
+  checker-cloudflare.js    # @cloudflare/puppeteer
+  checker-playwright.js    # Playwright Chromium
+  almaesami/
+    shared.js              # Shared parsing + constants
+    puppeteer/             # Browser Rendering automation
+    playwright/            # Local Playwright automation
+```
 
 ## Troubleshooting
 
 - **401 on /webhook**: `WEBHOOK_SECRET` mismatch between Worker secret and `set-webhook` script
-- **Browser launch fails**: ensure Browser Rendering is enabled on your account and `browser` binding is in `wrangler.jsonc`
+- **Browser launch fails (Worker)**: ensure Browser Rendering is enabled and `browser` binding is in `wrangler.jsonc`
+- **Playwright not found**: run `npx playwright install chromium`
 - **Checks skipped**: another check may still be running (10-minute lock TTL), or checker was stopped after a booking
 - **View logs**: `npm run tail`
 

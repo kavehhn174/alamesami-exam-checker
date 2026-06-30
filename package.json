@@ -10,10 +10,14 @@
     "tail": "wrangler tail",
     "check": "wrangler check",
     "types": "wrangler types",
-    "set-webhook": "node scripts/set-webhook.js"
+    "set-webhook": "node scripts/set-webhook.js",
+    "check-local": "node src/run-local.js",
+    "postinstall": "playwright install chromium"
   },
   "dependencies": {
-    "@cloudflare/puppeteer": "^1.0.4"
+    "@cloudflare/puppeteer": "^1.0.4",
+    "dotenv": "^16.4.7",
+    "playwright": "^1.50.1"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

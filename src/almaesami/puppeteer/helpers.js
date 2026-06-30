@@ -1,10 +1,7 @@
-export function toItalianDate(isoDate) {
-  const [year, month, day] = isoDate.split('-');
-  return `${day}/${month}/${year}`;
-}
+export { toItalianDate, normalizeText } from '../shared.js';
 
-export function normalizeText(value) {
-  return value.toLowerCase().replace(/\s+/g, ' ').trim();
+export function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function dismissCookieBanner(page) {
@@ -25,10 +22,6 @@ export async function getBodyText(page) {
   return page.evaluate(() => document.body.innerText);
 }
 
-export function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export async function waitForUrl(page, pattern, timeout = 60_000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
@@ -39,14 +32,18 @@ export async function waitForUrl(page, pattern, timeout = 60_000) {
 }
 
 export async function clickLinkMatching(page, pattern) {
-  const clicked = await page.evaluate((source, flags) => {
-    const re = new RegExp(source, flags);
-    const links = [...document.querySelectorAll('a')];
-    const link = links.find((anchor) => re.test(anchor.textContent ?? ''));
-    if (!link) return false;
-    link.click();
-    return true;
-  }, pattern.source, pattern.flags);
+  const clicked = await page.evaluate(
+    (source, flags) => {
+      const re = new RegExp(source, flags);
+      const links = [...document.querySelectorAll('a')];
+      const link = links.find((anchor) => re.test(anchor.textContent ?? ''));
+      if (!link) return false;
+      link.click();
+      return true;
+    },
+    pattern.source,
+    pattern.flags,
+  );
 
   if (!clicked) {
     throw new Error(`Link not found matching /${pattern.source}/${pattern.flags}`);

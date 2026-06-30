@@ -1,3 +1,4 @@
+import { EXAM_LIST_PATTERN, EXAM_LIST_URL, WELCOME_URL } from '../shared.js';
 import {
   clickLinkMatching,
   dismissCookieBanner,
@@ -6,11 +7,6 @@ import {
   waitForSelectorVisible,
   waitForUrl,
 } from './helpers.js';
-
-const EXAM_LIST_PATTERN = /attivitaFormativaPiano-list\.htm/;
-const EXAM_LIST_URL =
-  'https://almaesami.unibo.it/almaesami/studenti/attivitaFormativaPiano-list.htm';
-const WELCOME_URL = 'https://almaesami.unibo.it/almaesami/welcome.htm';
 
 export async function login(page, env, logger) {
   logger.log('  🏠 Opening welcome page...');
