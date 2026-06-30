@@ -1,0 +1,34 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "almaesami-exam-checker",
+	"main": "src/index.js",
+	"compatibility_date": "2026-06-30",
+	"compatibility_flags": [
+		"nodejs_compat_v2"
+	],
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1
+	},
+	"vars": {
+		"DRY_RUN": "false",
+		"BROWSER_MODE": "cloudflare"
+	},
+	"alias": {
+		"debug": "debug/src/browser.js"
+	},
+	"browser": {
+		"binding": "BROWSER"
+	},
+	"kv_namespaces": [
+		{
+			"binding": "STATE",
+			"id": "e67dec5832534c8493f46111045fbadd"
+		}
+	],
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	}
+}

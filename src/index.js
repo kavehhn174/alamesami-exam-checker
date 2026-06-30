@@ -1,6 +1,3 @@
-import cron from 'node-cron';
-import express from 'express';
-import { createNodeEnv } from './env-node.js';
 import { runCheck } from './check-runner.js';
 import { handleTelegramUpdate } from './telegram.js';
 
@@ -13,56 +10,46 @@ function timingSafeEqual(a, b) {
   return result === 0;
 }
 
-const env = createNodeEnv();
-const app = express();
-app.use(express.json());
+function verifyWebhookSecret(request, env) {
+  const secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token') ?? '';
+  return timingSafeEqual(secret, env.WEBHOOK_SECRET);
+}
 
-app.get('/', (_req, res) => {
-  res.send('AlmaEsami exam checker');
-});
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
 
-app.get('/health', (_req, res) => {
-  res.json({ ok: true });
-});
+    if (url.pathname === '/' && request.method === 'GET') {
+      return new Response('AlmaEsami exam checker (webhook mode)', { status: 200 });
+    }
 
-app.post('/webhook', async (req, res) => {
-  const secret = req.headers['x-telegram-bot-api-secret-token'] ?? '';
-  if (!timingSafeEqual(secret, env.WEBHOOK_SECRET ?? '')) {
-    return res.status(401).send('Unauthorized');
-  }
+    if (url.pathname === '/webhook' && request.method === 'POST') {
+      if (!verifyWebhookSecret(request, env)) {
+        return new Response('Unauthorized', { status: 401 });
+      }
 
-  const action = await handleTelegramUpdate(env, req.body);
-  if (action === 'run-check') {
-    runCheck(env).catch((error) => {
-      console.error('Webhook-triggered check failed:', error);
-    });
-  }
+      const update = await request.json();
+      const action = await handleTelegramUpdate(env, update);
 
-  res.send('OK');
-});
+      if (action === 'run-check') {
+        ctx.waitUntil(
+          runCheck(env).catch((error) => {
+            console.error('Webhook-triggered check failed:', error);
+          }),
+        );
+      }
 
-const port = Number(process.env.PORT ?? 3000);
-const checkCron = env.CHECK_CRON ?? '*/5 * * * *';
+      return new Response('OK');
+    }
 
-app.listen(port, () => {
-  console.log(`🚀 AlmaEsami checker listening on port ${port}`);
-  console.log(`⏰ Scheduling checks with cron: ${checkCron}`);
+    return new Response('Not Found', { status: 404 });
+  },
 
-  if (!cron.validate(checkCron)) {
-    console.error(`Invalid CHECK_CRON expression: ${checkCron}`);
-    process.exit(1);
-  }
-
-  cron.schedule(checkCron, () => {
-    runCheck(env).catch((error) => {
-      console.error('Scheduled check failed:', error);
-    });
-  });
-
-  if (env.RUN_ON_START !== 'false') {
-    console.log('▶️ Running first check immediately...');
-    runCheck(env).catch((error) => {
-      console.error('Startup check failed:', error);
-    });
-  }
-});
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      runCheck(env).catch((error) => {
+        console.error('Scheduled check failed:', error);
+      }),
+    );
+  },
+};

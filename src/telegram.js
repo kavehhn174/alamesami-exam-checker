@@ -85,7 +85,7 @@ export async function handleTelegramUpdate(env, update) {
   if (text === '/start') {
     await sendMessage(
       env,
-      '🤖 AlmaEsami slot checker is running.\n\n' +
+      '🤖 AlmaEsami slot checker is running on Cloudflare Workers.\n\n' +
         '🎯 When a free slot opens, I book it for you automatically.\n\n' +
         '📌 Commands:\n' +
         '/status — last check results\n' +
