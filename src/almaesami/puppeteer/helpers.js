@@ -31,7 +31,24 @@ export async function waitForUrl(page, pattern, timeout = 60_000) {
   throw new Error(`Timeout waiting for URL matching ${pattern}`);
 }
 
+export async function waitForSelectorVisible(page, selector, timeout = 30_000) {
+  await page.waitForSelector(selector, { visible: true, timeout });
+}
+
+export async function waitForNetworkIdle(page, timeout = 30_000) {
+  await page.waitForNetworkIdle({ idleTime: 500, timeout }).catch(() => {});
+}
+
+async function waitForNavigationSettled(page, timeout = 60_000) {
+  await page
+    .waitForNavigation({ waitUntil: 'domcontentloaded', timeout })
+    .catch(() => waitForNetworkIdle(page, Math.min(timeout, 15_000)));
+  await waitForNetworkIdle(page, 10_000);
+}
+
 export async function clickLinkMatching(page, pattern) {
+  const navigation = waitForNavigationSettled(page, 60_000);
+
   const clicked = await page.evaluate(
     (source, flags) => {
       const re = new RegExp(source, flags);
@@ -48,12 +65,31 @@ export async function clickLinkMatching(page, pattern) {
   if (!clicked) {
     throw new Error(`Link not found matching /${pattern.source}/${pattern.flags}`);
   }
+
+  await navigation;
 }
 
-export async function waitForSelectorVisible(page, selector, timeout = 30_000) {
-  await page.waitForSelector(selector, { visible: true, timeout });
+export async function clickSelectorIfPresent(page, selector, timeout = 15_000) {
+  const handle = await page
+    .waitForSelector(selector, { visible: true, timeout })
+    .catch(() => null);
+
+  if (!handle) return false;
+
+  const navigation = waitForNavigationSettled(page, 60_000);
+  await handle.click();
+  await navigation;
+  return true;
 }
 
-export async function waitForNetworkIdle(page, timeout = 30_000) {
-  await page.waitForNetworkIdle({ idleTime: 500, timeout }).catch(() => {});
+export async function fillCredentials(page, username, password) {
+  await waitForSelectorVisible(page, '#userNameInput', 30_000);
+  await page.click('#userNameInput', { clickCount: 3 });
+  await page.type('#userNameInput', username, { delay: 0 });
+  await page.click('#passwordInput', { clickCount: 3 });
+  await page.type('#passwordInput', password, { delay: 0 });
+
+  const navigation = waitForNavigationSettled(page, 90_000);
+  await page.click('#submitButton');
+  await navigation;
 }
