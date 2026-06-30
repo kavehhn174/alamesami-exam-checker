@@ -4,6 +4,7 @@ import {
   clickSelectorIfPresent,
   dismissCookieBanner,
   fillCredentials,
+  sleep,
   waitForNetworkIdle,
   waitForUrl,
 } from './helpers.js';
@@ -36,12 +37,14 @@ async function runLoginSteps(page, env, logger) {
 }
 
 export async function login(page, env, logger) {
-  const maxAttempts = 2;
+  const maxAttempts = 3;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       if (attempt > 1) {
         logger.log(`  🔁 Retrying login (attempt ${attempt}/${maxAttempts})...`);
+        await page.goto(WELCOME_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
+        await sleep(1500 * attempt);
       }
       await runLoginSteps(page, env, logger);
       return;
@@ -52,7 +55,6 @@ export async function login(page, env, logger) {
         throw error;
       }
       logger.log(`  ⚠️ Login interrupted by navigation, retrying...`);
-      await page.goto(WELCOME_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
     }
   }
 }

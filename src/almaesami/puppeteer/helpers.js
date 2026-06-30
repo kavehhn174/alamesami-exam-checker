@@ -46,27 +46,32 @@ async function waitForNavigationSettled(page, timeout = 60_000) {
   await waitForNetworkIdle(page, 10_000);
 }
 
-export async function clickLinkMatching(page, pattern) {
-  const navigation = waitForNavigationSettled(page, 60_000);
+async function clickHandle(page, handle) {
+  await Promise.all([waitForNavigationSettled(page, 60_000), handle.click()]);
+}
 
-  const clicked = await page.evaluate(
+export async function clickLinkMatching(page, pattern) {
+  const handle = await page.evaluateHandle(
     (source, flags) => {
       const re = new RegExp(source, flags);
       const links = [...document.querySelectorAll('a')];
-      const link = links.find((anchor) => re.test(anchor.textContent ?? ''));
-      if (!link) return false;
-      link.click();
-      return true;
+      return links.find((anchor) => re.test(anchor.textContent ?? '')) ?? null;
     },
     pattern.source,
     pattern.flags,
   );
 
-  if (!clicked) {
+  const element = handle.asElement();
+  if (!element) {
+    await handle.dispose();
     throw new Error(`Link not found matching /${pattern.source}/${pattern.flags}`);
   }
 
-  await navigation;
+  try {
+    await clickHandle(page, element);
+  } finally {
+    await handle.dispose();
+  }
 }
 
 export async function clickSelectorIfPresent(page, selector, timeout = 15_000) {
@@ -76,10 +81,12 @@ export async function clickSelectorIfPresent(page, selector, timeout = 15_000) {
 
   if (!handle) return false;
 
-  const navigation = waitForNavigationSettled(page, 60_000);
-  await handle.click();
-  await navigation;
-  return true;
+  try {
+    await clickHandle(page, handle);
+    return true;
+  } finally {
+    await handle.dispose();
+  }
 }
 
 export async function fillCredentials(page, username, password) {
@@ -89,7 +96,10 @@ export async function fillCredentials(page, username, password) {
   await page.click('#passwordInput', { clickCount: 3 });
   await page.type('#passwordInput', password, { delay: 0 });
 
-  const navigation = waitForNavigationSettled(page, 90_000);
-  await page.click('#submitButton');
-  await navigation;
+  const submit = await page.waitForSelector('#submitButton', { visible: true });
+  try {
+    await Promise.all([waitForNavigationSettled(page, 90_000), submit.click()]);
+  } finally {
+    await submit.dispose();
+  }
 }
