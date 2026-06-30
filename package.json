@@ -1,0 +1,21 @@
+{
+  "name": "almaesami-exam-checker-webhook",
+  "version": "1.0.0",
+  "description": "AlmaEsami exam slot checker on Cloudflare Workers (Telegram webhook + cron)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "check": "wrangler check",
+    "types": "wrangler types",
+    "set-webhook": "node scripts/set-webhook.js"
+  },
+  "dependencies": {
+    "@cloudflare/puppeteer": "^1.0.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

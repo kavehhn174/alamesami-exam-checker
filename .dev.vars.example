@@ -1,0 +1,18 @@
+# Telegram bot token from @BotFather
+TELEGRAM_BOT_TOKEN=
+
+# Your Telegram user ID (get it from @userinfobot)
+TELEGRAM_CHAT_ID=
+
+# AlmaEsami / UniBo student credentials
+ALMAESAMI_USERNAME=
+ALMAESAMI_PASSWORD=
+
+# Random secret for Telegram webhook verification (generate with: openssl rand -hex 32)
+WEBHOOK_SECRET=
+
+# Optional: override exams.json at runtime (JSON array string)
+# EXAMS_JSON=[{"id":"...","courseName":"...","examDate":"2026-07-07"}]
+
+# Set true to stop before Prenota (safe test run)
+DRY_RUN=false
